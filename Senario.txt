@@ -1,0 +1,48 @@
+The Company
+
+Imagine you're working for a company taht has 600 employees
+
+instead of emailing the HR everytime someone wants too: sumbit timesheet , request vacation, download salary slips, etc...
+the comapny instead built an "Internal company portal"
+
+
+what employees do?
+
+STEP 1:
+
+emlyee opens "portal.company.internal"---> logs in --->sumbit timesheet.....
+
+AWS reaches the ALB inside public subnet that is connected to internet gateway (for the internet to reach any aws network)
+
+Internet--->internet gateway---->public subnet--->ALB 
+
+STEP 2:
+
+ALB forwards requests to EC2 instances (located in private app subnets) only the ALB can connect directlyt to them.
+the EC2 security group says:"I only accept traffic coming from the ALB"
+
+STEP 3:
+
+EC2 receives requests , run the application and store the data in RDS (located in private db subnet) Amazon RDS postgresSql.
+no employee should ever connect directly to the database only the  the application can.
+
+the database security group says: "allow postgresSql (5432) ONLY from EC2 security group"
+
+STEP 4:
+ the database saves the record and return "success" to the application and then to "ALB".
+
+ DONE.
+
+ -NAT gateway needed for the EC2 insatnces to install updates throught the internet.(traffic only goes out)
+ -availability_zone.
+ -security groups
+ -S3 for storing the state file and when employees upload HR documkents and pdfs.you dont want these in the database it only stores the file name and S3 bucket URL 
+ 
+ -DynamoDB for the state file lock preventing the state file from being modified at the same time.
+ -cloudwatch to trigger alarm when an ec3 instance reaches max cpu usage for example
+ -IAM role: AWS can give the EC2 an IAM role to automatically upload to S3 and write logs on cloudwatch
+ -route tables like GPS instructions.
+
+additional information :
+*s3 stores objects and files rds is structural data so it only stores information like employyee_id, salary, etc... it acn also store the url of the bucket that contains the document.
+*to make sure the credentials isn't stored in the server you need to mak e a role for the ec2 to hve access to the s3 getobject and putobject.AWS automatically gives temporary credentials to the instance.

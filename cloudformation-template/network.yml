@@ -1,0 +1,186 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: tf-practice-network-module
+
+Parameters:
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block VPC
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.0.1.0/24
+    Description: CIDR block for the public subnet
+  PrivateAppSubnetCidr:
+    Type: String
+    Default: 10.0.2.0/24
+    Description: CIDR block for the private app subnet
+  PrivateDbSubnetCidr:
+    Type: String
+    Default: 10.0.3.0/24
+    Description: CIDR block for the private DB subnet
+
+Resources:
+  # VPC
+  HtestVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      Tags:
+        - Key: Project
+          Value: Htest-tf-practice
+        - Key: Purpose
+          Value: learning
+
+  
+  HtestGw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Project
+          Value: Htest-tf-practice
+        - Key: Purpose
+          Value: learning
+
+  
+  HtestIGattach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId: !Ref HtestGw
+      VpcId: !Ref HtestVpc
+
+
+  HtestPublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref HtestVpc
+      CidrBlock: !Ref PublicSubnetCidr
+      MapPublicIpOnLaunch: true
+      
+  
+  HtestAppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref HtestVpc
+      CidrBlock: !Ref PrivateAppSubnetCidr
+     
+
+  
+  HtestDbSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref HtestVpc
+      CidrBlock: !Ref PrivateDbSubnetCidr
+      
+
+  
+  HtestEIP:
+    Type: AWS::EC2::EIP
+    DependsOn: HtestIGattach
+    Properties:
+      Domain: vpc
+     
+
+  
+  HtestNATGT:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt HtestEIP.AllocationId
+      SubnetId: !Ref HtestPublicSubnet
+      
+
+  
+  HtestPublicRoutetable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref HtestVpc
+     
+
+  
+  HtestPublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: HtestIGattach
+    Properties:
+      RouteTableId: !Ref HtestPublicRoutetable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref HtestGw
+
+ 
+  HtestPublicAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref HtestPublicSubnet
+      RouteTableId: !Ref HtestPublicRoutetable
+
+  
+  HtestPrivateRoutetable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref HtestVpc
+      
+
+  
+  HtestPrivateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref HtestPrivateRoutetable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref HtestNATGT
+
+  
+  HtestPrivateAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref HtestDbSubnet
+      RouteTableId: !Ref HtestPrivateRoutetable
+
+  
+  HtestAlbSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: albSG
+      GroupDescription: Allow HTTP/HTTPS inbound traffic and traffic to EC2 group
+      VpcId: !Ref HtestVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          FromPort: 0
+          ToPort: 0
+          CidrIp: 0.0.0.0/0
+      
+
+Outputs:
+  VpcId:
+    Description: VPC ID
+    Value: !Ref HtestVpc
+    Export:
+      Name: !Sub ${AWS::StackName}-VpcId
+  PublicSubnetId:
+    Description: Public Subnet ID
+    Value: !Ref HtestPublicSubnet
+    Export:
+      Name: !Sub ${AWS::StackName}-PublicSubnetId
+  PrivateAppSubnetId:
+    Description: Private App Subnet ID
+    Value: !Ref HtestAppSubnet
+    Export:
+      Name: !Sub ${AWS::StackName}-AppSubnetId
+  PrivateDbSubnetId:
+    Description: Private DB Subnet ID
+    Value: !Ref HtestDbSubnet
+    Export:
+      Name: !Sub ${AWS::StackName}-DbSubnetId
+  NatGatewayId:
+    Description: NAT Gateway ID
+    Value: !Ref HtestNATGT
+    Export:
+      Name: !Sub ${AWS::StackName}-NatGatewayId
+  ALBSecurityGroupId:
+    Description: ALB Security Group ID
+    Value: !Ref HtestAlbSG
+    Export:
+      Name: !Sub ${AWS::StackName}-ALBSecurityGroupId
